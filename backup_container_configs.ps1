@@ -45,14 +45,30 @@ function Copy-DeploymentFiles {
   }
 
   foreach ($file in $OptionalFiles) {
-    if (Test-Path -LiteralPath (Join-Path $Source $file) -PathType Leaf) {
+    $sourceFile = Join-Path $Source $file
+    $destinationFile = Join-Path $Destination $file
+    if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
       $filesToCopy += $file
+    }
+    elseif (Test-Path -LiteralPath $destinationFile -PathType Leaf) {
+      Remove-Item -LiteralPath $destinationFile -Force
     }
   }
 
   New-Item -ItemType Directory -Path $Destination -Force | Out-Null
   $options = $filesToCopy + @("/COPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL")
   Invoke-CheckedRobocopy -Source $Source -Destination $Destination -Options $options
+}
+
+function Remove-ExcludedBackupFolders {
+  param([string[]]$Paths)
+
+  foreach ($path in $Paths) {
+    if (Test-Path -LiteralPath $path) {
+      Write-Host "Removing excluded data from rolling copy: $path"
+      Remove-Item -LiteralPath $path -Recurse -Force
+    }
+  }
 }
 
 if (-not (Test-Path -LiteralPath $jellyfinConfig -PathType Container)) {
@@ -141,10 +157,9 @@ if ($null -eq $currentDrive) {
   throw "Destination drive '$selectedDrive' is not ready."
 }
 
-$snapshotName = Get-Date -Format "yyyy-MM-dd_HHmm"
-$snapshotRoot = Join-Path $DestinationRoot $snapshotName
-if (Test-Path -LiteralPath $snapshotRoot) {
-  throw "Snapshot '$snapshotRoot' already exists. Run again in a different minute."
+$snapshotRoot = Join-Path $DestinationRoot "docker-containers"
+if (Test-Path -LiteralPath $snapshotRoot -PathType Leaf) {
+  throw "Rolling backup path '$snapshotRoot' exists as a file."
 }
 
 & docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
@@ -171,11 +186,12 @@ $volumeDescription = if ([string]::IsNullOrWhiteSpace($selectedTarget.VolumeLabe
   "$selectedDrive [$($selectedTarget.VolumeLabel); $($selectedTarget.DriveType)]"
 }
 
-Write-Host "`nDestination: $snapshotRoot"
+Write-Host "`nRolling destination: $snapshotRoot"
 Write-Host "Drive:       $volumeDescription"
 Write-Host "Containers:  Jellyfin=$($containerStates[0].WasRunning); qBittorrent=$($containerStates[1].WasRunning)"
 Write-Host "The snapshot includes deployment files and service settings. It may contain passwords."
 Write-Host "qBittorrent BT_backup is excluded; torrent queue and downloads are not backed up."
+Write-Host "This updates one rolling copy. Files removed from included source folders and excluded cache/queue data may be deleted there; earlier dated snapshots are untouched."
 
 $confirmation = Read-Host "Type BACKUP to continue"
 if ($confirmation -cne "BACKUP") {
@@ -190,10 +206,6 @@ if ($null -eq $currentDrive -or
     (-not [string]::IsNullOrWhiteSpace($selectedTarget.VolumeLabel) -and $currentDrive.VolumeLabel -cne $selectedTarget.VolumeLabel)) {
   throw "The selected destination drive is no longer ready or its volume label changed."
 }
-if (Test-Path -LiteralPath $snapshotRoot) {
-  throw "Snapshot '$snapshotRoot' already exists."
-}
-
 foreach ($container in $containerStates) {
   $runningState = & docker inspect --format '{{.State.Running}}' $container.Name 2>$null
   if ($LASTEXITCODE -ne 0) {
@@ -221,6 +233,10 @@ try {
   }
 
   New-Item -ItemType Directory -Path $snapshotRoot -Force | Out-Null
+  $completionMarker = Join-Path $snapshotRoot "BACKUP-COMPLETE.txt"
+  if (Test-Path -LiteralPath $completionMarker) {
+    Remove-Item -LiteralPath $completionMarker -Force
+  }
 
   Copy-DeploymentFiles -Source $repositoryRoot -Destination $snapshotRoot `
     -RequiredFiles @(".gitignore", "README.md", "backup_container_configs.ps1") `
@@ -238,10 +254,18 @@ try {
     -RequiredFiles @("docker-compose.yml") `
     -OptionalFiles @(".env")
 
+  Remove-ExcludedBackupFolders -Paths @(
+    (Join-Path $snapshotRoot "jellyfin\config\log"),
+    (Join-Path $snapshotRoot "jellyfin\config\cache"),
+    (Join-Path $snapshotRoot "qbittorrent\config\.cache"),
+    (Join-Path $snapshotRoot "qbittorrent\config\qBittorrent\BT_backup"),
+    (Join-Path $snapshotRoot "qbittorrent\config\qBittorrent\logs")
+  )
+
   $jellyfinDestination = Join-Path (Join-Path $snapshotRoot "jellyfin") "config"
   New-Item -ItemType Directory -Path $jellyfinDestination -Force | Out-Null
   $jellyfinOptions = @(
-    "/E", "/COPY:DAT", "/DCOPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL",
+    "/MIR", "/COPY:DAT", "/DCOPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL",
     "/XD", (Join-Path $jellyfinConfig "log"), (Join-Path $jellyfinConfig "cache")
   )
   Invoke-CheckedRobocopy -Source $jellyfinConfig -Destination $jellyfinDestination -Options $jellyfinOptions
@@ -249,7 +273,7 @@ try {
   $qbittorrentDestination = Join-Path (Join-Path $snapshotRoot "qbittorrent") "config"
   New-Item -ItemType Directory -Path $qbittorrentDestination -Force | Out-Null
   $qbittorrentOptions = @(
-    "/E", "/COPY:DAT", "/DCOPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL",
+    "/MIR", "/COPY:DAT", "/DCOPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL",
     "/XD",
     (Join-Path $qbittorrentConfig ".cache"),
     (Join-Path $qbittorrentConfig "qBittorrent\BT_backup"),
@@ -295,5 +319,5 @@ if ($restartFailures.Count -gt 0) {
   throw ($restartFailures -join " ")
 }
 
-Set-Content -LiteralPath (Join-Path $snapshotRoot "BACKUP-COMPLETE.txt") -Value ("Completed: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
+Set-Content -LiteralPath $completionMarker -Value ("Completed: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
 Write-Host "Configuration backup completed: $snapshotRoot"
