@@ -15,6 +15,7 @@
 /jellyfin/config/log/
 /jellyfin/cache/
 /jellyfin/transcodes/
+/jellyfin/config/
 
 # qBittorrent credentials, session state, and downloaded files
 /qbittorrent/.env
@@ -22,3 +23,4 @@
 /qbittorrent/config/qBittorrent/logs/
 /qbittorrent/downloads/
 /qbittorrent/incomplete/
+/qbittorrent/config/
