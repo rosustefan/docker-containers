@@ -2,22 +2,25 @@
 
 The automated `backup.ps1` task runs weekly (Sundays at 3:00 AM) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion.
 
-### Annual Cleanup of Deleted Media on `E:\`
+### Annual Cleanup of Deleted Media
 
-Once a year (or when reclaiming space on `E:\`), manually prune deleted media in two steps:
+The weekly backup is additive, so files deleted from Immich remain on the backup destination until you deliberately prune them. To review or reclaim space on either the internal or external Immich backup:
 
-1. **Dry run (preview only — modifies nothing):**
+1. Connect the destination drive. The script lists ready drives containing an `Immich-Backup\upload` directory with the expected `library`, `upload`, and `profile` folders. Select the destination to inspect. If the backup is in a different location, pass its `Immich-Backup` directory explicitly.
    ```powershell
-   robocopy "M:\Immich\upload" "E:\Immich-Backup\upload" /MIR /L /XD "M:\Immich\upload\thumbs" "M:\Immich\upload\encoded-video" "M:\Immich\upload\backups" /NP /NDL
+   .\backup_yearly_cleanup.ps1
+   # Or specify a destination, for example:
+   .\backup_yearly_cleanup.ps1 -DestinationRoot "E:\Immich-Backup"
    ```
-   Review every line marked `*EXTRA File` in the output to verify those files were intentionally deleted from Immich.
-
-2. **Execute cleanup (deletes `*EXTRA File` items from `E:\`):**
+2. Review every `*EXTRA File` entry in the preview. These are files present only on the destination and are candidates for deletion. The default run is dry-run only.
+3. To apply the mirror, run again with `-Apply`. The script previews again and requires you to type `PURGE` before it changes files:
    ```powershell
-   robocopy "M:\Immich\upload" "E:\Immich-Backup\upload" /MIR /XD "M:\Immich\upload\thumbs" "M:\Immich\upload\encoded-video" "M:\Immich\upload\backups" /NP /NDL
+   .\backup_yearly_cleanup.ps1 -Apply
+   # Or select a specific destination:
+   .\backup_yearly_cleanup.ps1 -DestinationRoot "F:\Immich-Backup" -Apply
    ```
 
-> **Important:** Always keep the `/XD` exclusions (`thumbs`, `encoded-video`, `backups`) when running `/MIR` manually so regenerable cache folders are not copied onto `E:\`.
+The cleanup mirrors the current `M:\Immich\upload` contents to the selected destination, deleting destination-only files. It excludes `thumbs`, `encoded-video`, and `backups`, which are regenerable or not part of this media copy. Never apply the cleanup unless the selected drive, source, and preview are correct.
 
 
 

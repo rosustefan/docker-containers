@@ -59,9 +59,7 @@ if (-not (Test-Path "E:\")) {
 
 # Copy library, upload, and profile folders while skipping regenerable caches and internal DB dumps
 # NOTE: Uses /E (additive copy only - never deletes files from E:\).
-# To purge deleted Immich media from E:\ once a year, run a manual dry-run first with /MIR /L:
-#   robocopy "M:\Immich\upload" "E:\Immich-Backup\upload" /MIR /L /XD "M:\Immich\upload\thumbs" "M:\Immich\upload\encoded-video" "M:\Immich\upload\backups" /NP /NDL
-# Inspect '*EXTRA File' lines, then re-run without /L to actually remove them.
+# For a reviewed annual cleanup, use backup_yearly_cleanup.ps1; it defaults to a dry run.
 & robocopy $immichRootDir $targetMediaDir /E /COPY:DAT /DCOPY:DAT /XD "$immichRootDir\thumbs" "$immichRootDir\encoded-video" "$immichRootDir\backups" /R:2 /W:5 /NP /NFL /NDL
 if ($LASTEXITCODE -ge 8) {
   Write-Error "Robocopy media sync failed with exit code $LASTEXITCODE"
