@@ -23,7 +23,7 @@ Once a year (or when reclaiming space on `E:\`), manually prune deleted media in
 
 ## Disaster Recovery (Full Restore)
 
-Follow these steps to restore Immich from `E:\Immich-Backup` onto a fresh or wiped Windows Docker installation (`D:\docker_containers\immich`).
+Follow these steps to restore Immich from `E:\Immich-Backup` onto a fresh or wiped Windows Docker installation (`D:\docker-containers\immich`).
 
 ### 1. Restore Media Files
 
@@ -40,7 +40,7 @@ robocopy "E:\Immich-Backup\upload" "M:\Immich\upload" /E /COPY:DAT /DCOPY:DAT /R
 Navigate to your Immich Compose directory, ensure no stale database volume exists if doing a clean restore, and start **only** the database container first:
 
 ```powershell
-cd D:\docker_containers\immich
+cd D:\docker-containers\immich
 docker compose down -v
 docker compose create
 docker start immich_postgres
