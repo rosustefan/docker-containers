@@ -46,6 +46,13 @@ if ($backups.Count -gt $keepBackups) {
   $backups | Select-Object -Skip $keepBackups | Remove-Item -Force
 }
 
+$envDumps = @(Get-ChildItem -Path $backupDir -Filter "env_*.txt" -File |
+  Where-Object { $_.Name -match '^env_\d{4}-\d{2}-\d{2}_\d{4}\.txt$' })
+if ($envDumps.Count -eq 0 -or @($envDumps | Where-Object { $_.Length -eq 0 }).Count -gt 0) {
+  Write-Error "No valid environment snapshots found in '$backupDir' (or one is empty); keeping existing destination backups."
+  exit 1
+}
+
 # --- 3. Off-Drive Sync to E:\ ---
 $immichRootDir = "M:\Immich\upload"
 $targetRoot = "E:\Immich-Backup"
@@ -66,8 +73,8 @@ if ($LASTEXITCODE -ge 8) {
   exit 1
 }
 
-# Mirror the 8 rotated DB dumps so E:\ stays in sync with M:\Immich\backup
-& robocopy $backupDir $targetDbDir "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
+# Mirror retained DB and environment snapshots so E:\ stays in sync with M:\Immich\backup
+& robocopy $backupDir $targetDbDir "immich-db_*.sql.gz" "env_*.txt" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
 if ($LASTEXITCODE -ge 8) {
   Write-Error "Robocopy DB sync failed with exit code $LASTEXITCODE"
   exit 1

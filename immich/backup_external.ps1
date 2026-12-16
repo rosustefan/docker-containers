@@ -45,6 +45,23 @@ function Get-ValidDatabaseDumps {
   return $dumps
 }
 
+function Get-ValidEnvironmentDumps {
+  $dumps = @(Get-ChildItem -LiteralPath $sourceDbRoot -Filter "env_*.txt" -File |
+    Where-Object { $_.Name -match '^env_\d{4}-\d{2}-\d{2}_\d{4}\.txt$' } |
+    Sort-Object -Property LastWriteTime -Descending)
+
+  if ($dumps.Count -eq 0) {
+    throw "No valid Immich environment snapshots were found in '$sourceDbRoot'."
+  }
+
+  $emptyDumps = @($dumps | Where-Object { $_.Length -eq 0 })
+  if ($emptyDumps.Count -gt 0) {
+    throw "Environment snapshot(s) are empty; refusing to copy: $($emptyDumps.Name -join ', ')"
+  }
+
+  return $dumps
+}
+
 if (-not (Test-ImmichMediaLayout -Path $sourceMediaRoot)) {
   Write-Error "Source '$sourceMediaRoot' is missing or does not contain the expected library, upload, and profile folders."
   exit 1
@@ -57,6 +74,7 @@ if (-not (Test-Path -LiteralPath $sourceDbRoot -PathType Container)) {
 
 try {
   $databaseDumps = @(Get-ValidDatabaseDumps)
+  $environmentDumps = @(Get-ValidEnvironmentDumps)
 }
 catch {
   Write-Error $_.Exception.Message
@@ -165,9 +183,10 @@ $volumeDescription = if ([string]::IsNullOrWhiteSpace($selectedVolumeLabel)) {
 Write-Host "`nSource media:       $sourceMediaRoot"
 Write-Host "Source DB dumps:    $sourceDbRoot"
 Write-Host "Destination media:  $targetMediaRoot (additive; no media is deleted)"
-Write-Host "Destination DB:     $targetDbRoot (mirrors current valid dump set)"
+Write-Host "Destination DB:     $targetDbRoot (mirrors current valid DB and env dump sets)"
 Write-Host "Selected drive:     $volumeDescription"
 Write-Host "DB dumps to copy:   $($databaseDumps.Count); newest: $($databaseDumps[0].Name)"
+Write-Host "Env dumps to copy:  $($environmentDumps.Count); newest: $($environmentDumps[0].Name)"
 Write-Host "`nThe DB mirror removes destination dump files not present in the source's retained set."
 
 $confirmation = Read-Host "Type BACKUP to continue"
@@ -192,6 +211,7 @@ if (-not (Test-ImmichMediaLayout -Path $sourceMediaRoot)) {
 
 try {
   $databaseDumps = @(Get-ValidDatabaseDumps)
+  $environmentDumps = @(Get-ValidEnvironmentDumps)
 }
 catch {
   Write-Error $_.Exception.Message
@@ -210,7 +230,7 @@ if ($mediaExitCode -ge 8) {
 }
 
 Write-Host "Copying the retained database dumps..."
-& robocopy $sourceDbRoot $targetDbRoot "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
+& robocopy $sourceDbRoot $targetDbRoot "immich-db_*.sql.gz" "env_*.txt" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
 $dbExitCode = $LASTEXITCODE
 if ($dbExitCode -ge 8) {
   Write-Error "Robocopy database dump copy failed with exit code $dbExitCode."

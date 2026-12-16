@@ -12,7 +12,9 @@ Run `backup_external.ps1` manually when the USB backup drive is connected. It li
 .\backup_external.ps1 -DestinationRoot "F:\Immich-Backup"
 ```
 
-The script requires typing `BACKUP` after showing the selected destination. It copies media additively, excluding `thumbs`, `encoded-video`, and `backups`, and mirrors the valid database dumps currently retained in `M:\Immich\backup` to the destination's `db` directory. The DB mirror removes destination dumps no longer in the retained source set. It does not create a new database dump; run the weekly `backup.ps1` task first (or manually) if you want a fresh dump included.
+The script requires typing `BACKUP` after showing the selected destination. It copies media additively, excluding `thumbs`, `encoded-video`, and `backups`, and mirrors valid database dumps plus timestamped `env_*.txt` snapshots from `M:\Immich\backup` to the destination's `db` directory. The DB mirror removes destination dumps no longer in the source set. It does not generate either dump type; run the weekly backup process first if you want fresh snapshots included. The current `backup.ps1` generates database dumps but not env snapshots, so ensure the separate process that creates `env_*.txt` has run before backing up.
+
+Environment snapshots contain the Immich PostgreSQL password. They are copied unencrypted by these scripts; protect the backup drives from unauthorized physical access and consider enabling BitLocker.
 
 Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.
 
