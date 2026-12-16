@@ -1,0 +1,24 @@
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Bucharest
+      - WEBUI_PORT=8085
+      # Torrenting port is the port used for incoming connections from other peers.
+      - TORRENTING_PORT=39218
+    ports:
+      - "8085:8085"
+      # Router requires port forwarding for the torrenting port to work properly.
+      - "39218:39218"
+      - "39218:39218/udp"
+    volumes:
+      - ./config:/config
+      - type: bind
+        source: /run/desktop/mnt/host/m
+        target: /media
+        read_only: false
+    stop_grace_period: 30s
+    restart: unless-stopped

@@ -1,0 +1,24 @@
+# Immich secrets and generated data
+/immich/.env
+/immich/library/
+/immich/upload/
+/immich/thumbs/
+/immich/encoded-video/
+/immich/profile/
+/immich/backups/
+/immich/postgres/
+
+# Jellyfin runtime state, cache, and logs
+/jellyfin/.env
+/jellyfin/config/data/
+/jellyfin/config/cache/
+/jellyfin/config/log/
+/jellyfin/cache/
+/jellyfin/transcodes/
+
+# qBittorrent credentials, session state, and downloaded files
+/qbittorrent/.env
+/qbittorrent/config/qBittorrent/BT_backup/
+/qbittorrent/config/qBittorrent/logs/
+/qbittorrent/downloads/
+/qbittorrent/incomplete/

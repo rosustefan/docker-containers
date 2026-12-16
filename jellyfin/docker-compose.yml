@@ -1,0 +1,29 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin
+    environment:
+      - TZ=Europe/Bucharest
+    ports:
+      - "8096:8096"
+      # - "1900:1900/udp"
+      # - "7359:7359/udp"
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - type: bind
+        source: /run/desktop/mnt/host/m/Movies
+        target: /media/movies
+        read_only: false
+      - type: bind
+        source: /run/desktop/mnt/host/m/TV_Shows
+        target: /media/shows
+        read_only: false
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    restart: unless-stopped
