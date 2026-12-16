@@ -60,14 +60,14 @@ if (-not (Test-Path "E:\")) {
 # Copy library, upload, and profile folders while skipping regenerable caches and internal DB dumps
 # NOTE: Uses /E (additive copy only - never deletes files from E:\).
 # For a reviewed annual cleanup, use backup_yearly_cleanup.ps1; it defaults to a dry run.
-& robocopy $immichRootDir $targetMediaDir /E /COPY:DAT /DCOPY:DAT /XD "$immichRootDir\thumbs" "$immichRootDir\encoded-video" "$immichRootDir\backups" /R:2 /W:5 /NP /NFL /NDL
+& robocopy $immichRootDir $targetMediaDir /E /COPY:DAT /DCOPY:DAT /XD "$immichRootDir\thumbs" "$immichRootDir\encoded-video" "$immichRootDir\backups" /R:2 /W:5 /ETA /NDL
 if ($LASTEXITCODE -ge 8) {
   Write-Error "Robocopy media sync failed with exit code $LASTEXITCODE"
   exit 1
 }
 
 # Mirror the 8 rotated DB dumps so E:\ stays in sync with M:\Immich\backup
-& robocopy $backupDir $targetDbDir "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /NP /NFL /NDL
+& robocopy $backupDir $targetDbDir "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
 if ($LASTEXITCODE -ge 8) {
   Write-Error "Robocopy DB sync failed with exit code $LASTEXITCODE"
   exit 1

@@ -202,7 +202,7 @@ New-Item -ItemType Directory -Path $targetMediaRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $targetDbRoot -Force | Out-Null
 
 Write-Host "`nCopying Immich media additively..."
-& robocopy $sourceMediaRoot $targetMediaRoot /E /COPY:DAT /DCOPY:DAT /XD "$sourceMediaRoot\thumbs" "$sourceMediaRoot\encoded-video" "$sourceMediaRoot\backups" /R:2 /W:5 /NP /NFL /NDL
+& robocopy $sourceMediaRoot $targetMediaRoot /E /COPY:DAT /DCOPY:DAT /XD "$sourceMediaRoot\thumbs" "$sourceMediaRoot\encoded-video" "$sourceMediaRoot\backups" /R:2 /W:5 /ETA /NDL
 $mediaExitCode = $LASTEXITCODE
 if ($mediaExitCode -ge 8) {
   Write-Error "Robocopy media copy failed with exit code $mediaExitCode."
@@ -210,7 +210,7 @@ if ($mediaExitCode -ge 8) {
 }
 
 Write-Host "Copying the retained database dumps..."
-& robocopy $sourceDbRoot $targetDbRoot "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /NP /NFL /NDL
+& robocopy $sourceDbRoot $targetDbRoot "immich-db_*.sql.gz" /MIR /COPY:DAT /DCOPY:DAT /R:2 /W:5 /ETA /NDL
 $dbExitCode = $LASTEXITCODE
 if ($dbExitCode -ge 8) {
   Write-Error "Robocopy database dump copy failed with exit code $dbExitCode."

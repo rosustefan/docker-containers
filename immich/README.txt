@@ -1,6 +1,6 @@
 ## Backup Maintenance & Annual Cleanup
 
-The automated `backup.ps1` task runs weekly (Sundays at 3:00 AM) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion.
+The automated `backup.ps1` task runs weekly (Sundays at 3:00 AM) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion. Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.
 
 ### External USB Backup
 
@@ -13,6 +13,8 @@ Run `backup_external.ps1` manually when the USB backup drive is connected. It li
 ```
 
 The script requires typing `BACKUP` after showing the selected destination. It copies media additively, excluding `thumbs`, `encoded-video`, and `backups`, and mirrors the valid database dumps currently retained in `M:\Immich\backup` to the destination's `db` directory. The DB mirror removes destination dumps no longer in the retained source set. It does not create a new database dump; run the weekly `backup.ps1` task first (or manually) if you want a fresh dump included.
+
+Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.
 
 ### Annual Cleanup of Deleted Media
 
