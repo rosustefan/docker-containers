@@ -24,3 +24,6 @@
 /qbittorrent/downloads/
 /qbittorrent/incomplete/
 /qbittorrent/config/
+
+# Homarr secrets
+/homarr/.env

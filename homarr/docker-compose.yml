@@ -1,0 +1,35 @@
+# docker-compose.yml - Homarr Dashboard
+
+version: "3.8"
+
+networks:
+  dashboard_network:
+    driver: bridge
+
+volumes:
+  homarr_appdata:
+
+services:
+  homarr:
+    image: ghcr.io/homarr-labs/homarr:latest
+    container_name: homarr
+    restart: unless-stopped
+    ports:
+      - "7575:7575"
+    volumes:
+      # Docker socket for container status integration
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Persistent storage (database, configs, icons)
+      - homarr_appdata:/appdata
+    environment:
+      - TZ=Europe/Bucharest
+      # Required: generate with `openssl rand -hex 32`
+      - SECRET_ENCRYPTION_KEY=${SECRET_ENCRYPTION_KEY}
+    networks:
+      - dashboard_network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.homarr.rule=Host(`home.yourdomain.com`)"
+      - "traefik.http.routers.homarr.entrypoints=websecure"
+      - "traefik.http.routers.homarr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.homarr.loadbalancer.server.port=7575"

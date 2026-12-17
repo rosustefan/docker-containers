@@ -1,12 +1,13 @@
 # Docker Containers
 
-This repository holds the Docker Compose setup for Immich, Jellyfin, and qBittorrent.
+This repository holds the Docker Compose setup for Immich, Jellyfin, qBittorrent, and Homarr.
 
 ## Folders
 
 - `immich/` contains the Immich Compose files, backup scripts, and recovery notes.
 - `jellyfin/` contains the Jellyfin Compose file and its local config and cache folders.
 - `qbittorrent/` contains the qBittorrent Compose file and its local config folder.
+- `homarr/` contains the Homarr dashboard Compose file with environment variable configuration.
 
 Runtime config, secrets, media, and caches are excluded from Git. The repository stores the setup files, not a full copy of service data.
 
