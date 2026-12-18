@@ -1,3 +1,30 @@
+# Immich Self-Hosting Setup (v4.0.0)
+
+## Overview
+This repository contains the Docker Compose configuration and environment setup for running Immich on local hardware.
+**Current Version:** Immich v4.0.0 (PostgreSQL 19.0)
+
+## Recent Updates
+- **2026-12-18:** Upgraded to Immich v4.0.0.
+  - Migrated database to PostgreSQL 19.0.
+  - Added `/cache` volume mount for `immich-server` (required for v4).
+  - Updated `MACHINE_LEARNING_MODEL_REVISION` to `v2` (default).
+  - Removed `-upgrade` suffix from Postgres image.
+
+## Prerequisites
+- Docker & Docker Compose
+- Sufficient storage for uploads and database
+- Fast storage (SSD recommended) for the `/cache` directory
+
+## Quick Start
+1. Ensure `.env` file is configured (see `.env.example` or default values).
+2. Run `docker-compose up -d`.
+
+## Configuration Notes
+- **CACHE_LOCATION:** Must be defined in `.env` and mounted in `immich-server`.
+- **IMMICH_VERSION:** Set to `v4`.
+
+
 ## Backup Maintenance & Annual Cleanup
 
 The automated `backup.ps1` task runs weekly (Sundays at 3:00 AM) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion. Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.

@@ -6,6 +6,8 @@
 # https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
 #
 # The compose file on main may not be compatible with the latest release.
+# 
+# UPGRADE: To upgrade Immich to v4 follow the migration guide here: https://immich.app/blog/v4-migration
 
 name: immich
 
@@ -19,6 +21,8 @@ services:
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env file
       - ${UPLOAD_LOCATION}:/data
+      # Add cache volume for v4 (as per migration guide)
+      - ${CACHE_LOCATION}:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
@@ -59,7 +63,8 @@ services:
 
   database:
     container_name: immich_postgres
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    # Upgrade to postgres 19 with vectorchord support for Immich server v4
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_USER: ${DB_USERNAME}
