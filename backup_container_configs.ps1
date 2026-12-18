@@ -84,7 +84,7 @@ if ([string]::IsNullOrWhiteSpace($DestinationRoot)) {
 
   foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
     if (-not $drive.IsReady -or
-        ($drive.DriveType -ne [System.IO.DriveType]::Fixed -and $drive.DriveType -ne [System.IO.DriveType]::Removable)) {
+      ($drive.DriveType -ne [System.IO.DriveType]::Fixed -and $drive.DriveType -ne [System.IO.DriveType]::Removable)) {
       continue
     }
 
@@ -94,10 +94,10 @@ if ([string]::IsNullOrWhiteSpace($DestinationRoot)) {
     }
 
     $availableTargets += [PSCustomObject]@{
-      Root = Join-Path $driveRoot $backupFolderName
-      Drive = $driveRoot
+      Root        = Join-Path $driveRoot $backupFolderName
+      Drive       = $driveRoot
       VolumeLabel = $drive.VolumeLabel
-      DriveType = $drive.DriveType
+      DriveType   = $drive.DriveType
     }
   }
 
@@ -115,7 +115,7 @@ if ([string]::IsNullOrWhiteSpace($DestinationRoot)) {
   $selection = Read-Host "Enter a destination number"
   $selectionNumber = 0
   if (-not [int]::TryParse($selection, [ref]$selectionNumber) -or
-      $selectionNumber -lt 1 -or $selectionNumber -gt $availableTargets.Count) {
+    $selectionNumber -lt 1 -or $selectionNumber -gt $availableTargets.Count) {
     throw "Invalid destination selection."
   }
 
@@ -126,18 +126,18 @@ else {
   $DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot).TrimEnd("\")
   $selectedDrive = [System.IO.Path]::GetPathRoot($DestinationRoot)
   $selectedTarget = [System.IO.DriveInfo]::GetDrives() |
-    Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
-    Select-Object -First 1
+  Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
+  Select-Object -First 1
 
   if ($null -eq $selectedTarget) {
     throw "Destination drive '$selectedDrive' is not ready."
   }
 
   $selectedTarget = [PSCustomObject]@{
-    Root = $DestinationRoot
-    Drive = $selectedTarget.RootDirectory.FullName
+    Root        = $DestinationRoot
+    Drive       = $selectedTarget.RootDirectory.FullName
     VolumeLabel = $selectedTarget.VolumeLabel
-    DriveType = $selectedTarget.DriveType
+    DriveType   = $selectedTarget.DriveType
   }
 }
 
@@ -151,8 +151,8 @@ if ((Split-Path -Leaf $DestinationRoot) -ine $backupFolderName) {
 }
 
 $currentDrive = [System.IO.DriveInfo]::GetDrives() |
-  Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
-  Select-Object -First 1
+Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
+Select-Object -First 1
 if ($null -eq $currentDrive) {
   throw "Destination drive '$selectedDrive' is not ready."
 }
@@ -175,14 +175,15 @@ foreach ($containerName in @("jellyfin", "qbittorrent")) {
   }
 
   $containerStates += [PSCustomObject]@{
-    Name = $containerName
+    Name       = $containerName
     WasRunning = (($runningState -join "").Trim() -eq "true")
   }
 }
 
 $volumeDescription = if ([string]::IsNullOrWhiteSpace($selectedTarget.VolumeLabel)) {
   "$selectedDrive [$($selectedTarget.DriveType)]"
-} else {
+}
+else {
   "$selectedDrive [$($selectedTarget.VolumeLabel); $($selectedTarget.DriveType)]"
 }
 
@@ -200,10 +201,10 @@ if ($confirmation -cne "BACKUP") {
 }
 
 $currentDrive = [System.IO.DriveInfo]::GetDrives() |
-  Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
-  Select-Object -First 1
+Where-Object { $_.RootDirectory.FullName -ieq $selectedDrive -and $_.IsReady } |
+Select-Object -First 1
 if ($null -eq $currentDrive -or
-    (-not [string]::IsNullOrWhiteSpace($selectedTarget.VolumeLabel) -and $currentDrive.VolumeLabel -cne $selectedTarget.VolumeLabel)) {
+  (-not [string]::IsNullOrWhiteSpace($selectedTarget.VolumeLabel) -and $currentDrive.VolumeLabel -cne $selectedTarget.VolumeLabel)) {
   throw "The selected destination drive is no longer ready or its volume label changed."
 }
 foreach ($container in $containerStates) {
@@ -214,7 +215,7 @@ foreach ($container in $containerStates) {
 
   $runningStateText = ($runningState -join "").Trim()
   if (($runningStateText -ne "true" -and $runningStateText -ne "false") -or
-      (($runningStateText -eq "true") -ne $container.WasRunning)) {
+    (($runningStateText -eq "true") -ne $container.WasRunning)) {
     throw "Container '$($container.Name)' changed state during confirmation. Run the backup again."
   }
 }
@@ -253,6 +254,25 @@ try {
   Copy-DeploymentFiles -Source (Join-Path $repositoryRoot "qbittorrent") -Destination (Join-Path $snapshotRoot "qbittorrent") `
     -RequiredFiles @("docker-compose.yml") `
     -OptionalFiles @(".env")
+
+  # Llama (WSL2 host, not a container)
+  Copy-DeploymentFiles -Source (Join-Path $repositoryRoot "llama") -Destination (Join-Path $snapshotRoot "llama") `
+    -RequiredFiles @("README.md", ".gitattributes", "config.yaml") `
+    -OptionalFiles @()
+
+  $llamaScriptsSource = Join-Path $repositoryRoot "llama\scripts"
+  $llamaScriptsDestination = Join-Path $snapshotRoot "llama\scripts"
+  New-Item -ItemType Directory -Path $llamaScriptsDestination -Force | Out-Null
+  Invoke-CheckedRobocopy -Source $llamaScriptsSource -Destination $llamaScriptsDestination -Options @(
+    "/MIR", "/COPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL"
+  )
+
+  $llamaContinueSource = Join-Path $repositoryRoot "llama\continue"
+  $llamaContinueDestination = Join-Path $snapshotRoot "llama\continue"
+  New-Item -ItemType Directory -Path $llamaContinueDestination -Force | Out-Null
+  Invoke-CheckedRobocopy -Source $llamaContinueSource -Destination $llamaContinueDestination -Options @(
+    "/MIR", "/COPY:DAT", "/R:2", "/W:5", "/ETA", "/NDL"
+  )
 
   Remove-ExcludedBackupFolders -Paths @(
     (Join-Path $snapshotRoot "jellyfin\config\log"),
