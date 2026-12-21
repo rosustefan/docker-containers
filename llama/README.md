@@ -5,7 +5,8 @@ script. A Docker attempt on 18 Dec 2026 was abandoned — second image store,
 Docker Desktop cannot see `/home/sar/models`, the NVIDIA toolkit needs its own apt
 repo. Do not containerise it again.
 
-Hardware: Ryzen 5900X, RTX 4070 12 GB (12,282 MiB), 47 GB RAM, Windows 11 + WSL.
+Hardware: Ryzen 5900X, RTX 4070 12 GB (12,282 MiB), 64 GB DDR4-3200 (4x16), Windows 11 + WSL.
+WSL is capped by `wslconfig` at 48 GB, so `free -h` inside it reports ~47Gi total - that is the cap, not the machine.
 
 ## Files
 
@@ -17,6 +18,7 @@ Hardware: Ryzen 5900X, RTX 4070 12 GB (12,282 MiB), 47 GB RAM, Windows 11 + WSL.
 | `continue/config.yaml` | `C:\Users\rosus\.continue\config.yaml` — VS Code Continue, Windows build |
 | `scripts/switch-ai.ps1` | `D:\docker-containers\llama\scripts\` — switch local / Copilot |
 | `vscode-profiles/*.code-profile` | `D:\docker-containers\llama\vscode-profiles\` — the two VS Code profiles, exported |
+| `wslconfig` | `C:\Users\rosus\.wslconfig` — WSL memory settings: 48 GB cap of the 64 GB, 10 cores, autoMemoryReclaim=gradual |
 
 Not in the repo: `~/llama-swap/config.docker.yaml` (abandoned Docker attempt) and
 `config.yaml.bak.*` backups stay on the machine only.
@@ -85,7 +87,7 @@ then **measure** — see the measuring gotcha below.
 
 ## Restore, in order
 
-1. **WSL Ubuntu 26.04.** Confirm the GPU: `nvidia-smi`.
+1. **WSL Ubuntu 26.04.** Copy `wslconfig` to `C:\Users\rosus\.wslconfig`, then `wsl --shutdown` so WSL reloads it. Confirm the GPU: `nvidia-smi`.
 2. **Binaries.** Extract llama.cpp **b13417** (CUDA 13.5) into `~/opt/llama-b13417/` and llama-swap **284** to `~/opt/llama-swap`.
 3. **Files.** `mkdir -p ~/bin ~/llama-swap ~/models`, copy from this repo to the paths in the table, `chmod +x ~/bin/llama-*.sh ~/start-llama-swap.sh`. Edit the `$HOME` paths inside the scripts only if the Linux user is not `sar`.
 4. **Models.** Run the download commands above into `~/models/`. Keep them on the WSL ext4 disk, **not** on `/mnt/d` — mmap over the 9p bridge makes the 35 GB loads crawl.
