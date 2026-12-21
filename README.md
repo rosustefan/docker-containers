@@ -118,4 +118,4 @@ On Linux/macOS add `chmod +x hooks/pre-commit` — the executable bit does not s
 
 ## Licence
 
-MIT — see `LICENSE`.
+'MIT — see [LICENSE](LICENSE).'
