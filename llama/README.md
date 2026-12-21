@@ -15,6 +15,8 @@ Hardware: Ryzen 5900X, RTX 4070 12 GB (12,282 MiB), 47 GB RAM, Windows 11 + WSL.
 | `scripts/llama-*.sh` | `~/bin/` — one launcher per model |
 | `scripts/start-llama-swap.sh` | `~/start-llama-swap.sh` — starts the router |
 | `continue/config.yaml` | `C:\Users\rosus\.continue\config.yaml` — VS Code Continue, Windows build |
+| `scripts/switch-ai.ps1` | `D:\docker-containers\llama\scripts\` — switch local / Copilot |
+| `vscode-profiles/*.code-profile` | `D:\docker-containers\llama\vscode-profiles\` — the two VS Code profiles, exported |
 
 Not in the repo: `~/llama-swap/config.docker.yaml` (abandoned Docker attempt) and
 `config.yaml.bak.*` backups stay on the machine only.
@@ -90,7 +92,7 @@ then **measure** — see the measuring gotcha below.
 5. **Start.** `~/start-llama-swap.sh`, then `curl -s localhost:8080/v1/models` should list the four ids.
 6. **Timing.** One chat request to `qwen35-35b`: expect ~33 tok/s with the coder resident. Free VRAM should match the Routes table.
 7. **Continue.** Copy `continue/config.yaml` to `C:\Users\rosus\.continue\config.yaml` — VS Code is the Windows build, so `~/.continue` in WSL is not read. Then reload the window.
-8. **Extensions.** Copilot and Copilot Chat disabled, `chat.disableAIFeatures` on, `continue.enableNextEdit` off.
+8. **VS Code profiles.** `Profiles: Import Profile` for both `.code-profile` files, then check the states by hand (Copilot Chat disabled, Continue enabled, `chat.disableAIFeatures` on, `continue.enableNextEdit` off in `llama-local-ai`) — see 'Switching between local and Copilot'.
 
 ## Gotchas learned the hard way
 
@@ -102,4 +104,83 @@ then **measure** — see the measuring gotcha below.
 - A one-layer `--n-cpu-moe` change is inside the ±1.5 tok/s noise — decide on VRAM, not tok/s.
 - `apiKey: sk-local` in the Continue config is a placeholder; llama.cpp ignores it.
 - **A Continue chat that has grown past the window fails with `400 request (… tokens) exceeds the available context size (…)`.** History is resent whole on every turn, so that session stays broken — open a new chat with `+`. Start a fresh chat per task and it does not come back.
+- **`switch-ai.ps1` and quoting.** PowerShell 5.1 strips double quotes when it hands a string to `wsl.exe`, so the bash command arrives mangled (`syntax error: unexpected end of file from \`if'`). Keep the WSL command strings free of `"`. And `pgrep -f llama-swap` matches the very `bash -lc` that carries the command (its line holds `$HOME/start-llama-swap.sh`), so the script reports "already running" forever - use `pgrep -x llama-swap`; for `llama-server` use the bracket trick `llama[-]server`.
 - **Do not measure VRAM with back-to-back requests.** The next model starts loading before the previous one frees its memory, and the reading belongs to neither. Kill everything (`pkill -f llama-swap; sleep 2; pkill -f llama-server`), start clean, send one request, `sleep 5`, then `nvidia-smi` — and check `pgrep -af llama-server` shows exactly two processes, the coder and the one under test. An open Continue tab still holding a model gets it reloaded mid-measurement.
+
+## Switching between local and Copilot
+
+Nothing was uninstalled. Copilot Chat stays installed and merely
+**disabled**, so going back is enabling it and disabling Continue.
+
+The two VS Code profiles are called **llama-local-ai** and **github-copilot-ai**
+(ids `llama-local-ai` and `github-copilot-ai`). A profile switches extensions
+and settings; it does not start or stop processes in WSL.
+
+| | github-copilot-ai | llama-local-ai |
+|---|---|---|
+| GitHub Copilot Chat (extension; there is no separate Copilot one) | enabled | disabled |
+| Continue (extension) | disabled | enabled |
+| `chat.disableAIFeatures` | off | on |
+| `continue.enableNextEdit` | — | off |
+| WSL llama-swap | stopped | running (`~/start-llama-swap.sh`) |
+
+### Setting up the profiles (once, ~10 minutes)
+
+Start in **llama-local-ai**, since that is the state you are in now.
+
+1. **llama-local-ai.** Ctrl+Shift+P -> `Profiles: Create Profile` ->
+   name `llama-local-ai` -> "Create from Current Profile".
+   Then Ctrl+Shift+P -> `Profiles: Export Profile` -> save as
+   `llama-local-ai.code-profile`.
+2. **github-copilot-ai.** Ctrl+Shift+P -> `Profiles: Create Profile` ->
+   name `github-copilot-ai` -> "Create from Current Profile" again.
+   * Ctrl+Shift+X -> GitHub Copilot Chat -> Enable (if it says Enable)
+   * Continue -> Disable
+   * Ctrl+, -> `chat.disableAIFeatures` -> untick; `continue.enableNextEdit` -> untick
+   * Ctrl+Shift+P -> `Developer: Reload Window`
+   * Ctrl+Shift+P -> `Profiles: Export Profile` -> `github-copilot-ai.code-profile`
+3. **Back to llama-local-ai.** Click the profile icon (bottom-left of the
+   activity bar) -> pick `llama-local-ai` -> reload when asked.
+4. Shortcuts - only partly possible. VS Code ignores the `args.id`, so
+   `workbench.profiles.actions.switchProfile` always opens the profile picker.
+   Bind it if you like (Ctrl+Alt+1, then arrow + Enter), or skip the binding
+   and hover the profile icon instead. To get a one-click switch, let the
+   script open the window:
+
+```powershell
+.\switch-ai.ps1 local-ui      # starts llama-swap, opens VS Code in llama-local-ai
+.\switch-ai.ps1 copilot-ui    # stops llama-swap, opens VS Code in github-copilot-ai
+```
+
+   Both call `code --profile <name>`; the `code` CLI is on PATH when VS Code
+   was installed with "Add to PATH" (default).
+
+5. Put `switch-ai.ps1` in `llama\scripts\` in the backup repo (next to the
+   llama-*.sh copies) and both `.code-profile` files in `llama\vscode-profiles\`.
+
+### Daily use
+
+```powershell
+.\switch-ai.ps1 local-ui      # llama-swap up, VS Code opens in llama-local-ai
+.\switch-ai.ps1 copilot-ui    # llama-swap down, VS Code opens in github-copilot-ai
+.\switch-ai.ps1 status        # processes, models on :8080, VRAM
+.\switch-ai.ps1 -Help         # or -h, or no argument: usage
+```
+
+`local` and `copilot` are the same without opening a window - use them when a
+VS Code window in the right profile is already open. Without the script the
+two bash lines (`~/start-llama-swap.sh`, `pkill -f llama-swap; pkill -f llama-server`)
+plus picking the profile by hand do the same.
+
+### Why the extension toggles and not a Copilot snooze
+
+A snooze does not survive a window reload, and while Copilot is enabled it
+answers inline suggestions first: VS Code shows the first provider that
+responds, so Continue is never called and its Console logs no `Fim` rows.
+
+### When going back to Copilot
+
+- Copilot Free is the home seat: 2,000 completions a month and a small chat /
+  agent allowance. Agent mode and the model picker are narrower than a paid
+  seat; Pro is $10/mo if the ceiling bites (`github-copilot-pro-optional`).
+- The local models stay on disk (~64 GB) and cost nothing while off.
