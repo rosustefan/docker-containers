@@ -1,0 +1,16 @@
+# gitleaks config for docker-containers
+# gitleaks reads .gitleaks.toml from the scanned directory automatically.
+#
+# Everything below is ignored by git (.gitignore) and must never be committed:
+# it holds runtime credentials for the containers on this machine.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "git-ignored runtime config: .env files, qBittorrent and Jellyfin config dirs (incl. the Moonbase plugin bundle)"
+paths = [
+  '''(^|/)\.env$''',
+  '''^qbittorrent/config/''',
+  '''^jellyfin/config/''',
+]
