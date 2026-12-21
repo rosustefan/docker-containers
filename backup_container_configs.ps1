@@ -244,7 +244,7 @@ try {
     -OptionalFiles @()
 
   Copy-DeploymentFiles -Source (Join-Path $repositoryRoot "immich") -Destination (Join-Path $snapshotRoot "immich") `
-    -RequiredFiles @("docker-compose.yml", "hwaccel.ml.yml", "backup.ps1", "backup_external.ps1", "backup_yearly_cleanup.ps1", "README.txt", ".env") `
+    -RequiredFiles @("docker-compose.yml", "hwaccel.ml.yml", "backup.ps1", "backup_external.ps1", "backup_yearly_cleanup.ps1", "README.md", ".env") `
     -OptionalFiles @()
 
   Copy-DeploymentFiles -Source (Join-Path $repositoryRoot "jellyfin") -Destination (Join-Path $snapshotRoot "jellyfin") `
