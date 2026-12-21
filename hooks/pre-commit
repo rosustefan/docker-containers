@@ -1,7 +1,8 @@
 #!/bin/sh
-# gitleaks pre-commit hook. One-time setup per clone:
+# gitleaks pre-commit hook for docker-containers.
+# One-time setup per clone:
 #   git config core.hooksPath hooks
-#   chmod +x hooks/pre-commit        (Linux/macOS; Windows ignores the bit)
+#   chmod +x hooks/pre-commit      (Linux/macOS only; Windows ignores the bit)
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "gitleaks not found - install it, or commit with --no-verify" >&2
   exit 1
