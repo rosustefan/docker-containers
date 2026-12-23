@@ -1,6 +1,9 @@
 [wsl2]
 memory=48GB
 processors=10
+swapFile=D:\\swap.vhdx
+guiApplications=false
 
 [experimental]
 autoMemoryReclaim=gradual
+sparseVhd=true

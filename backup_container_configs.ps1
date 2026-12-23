@@ -241,7 +241,7 @@ try {
 
   Copy-DeploymentFiles -Source $repositoryRoot -Destination $snapshotRoot `
     -RequiredFiles @(".gitignore", "README.md", "backup_container_configs.ps1") `
-    -OptionalFiles @()
+    -OptionalFiles @("wslconfig")
 
   Copy-DeploymentFiles -Source (Join-Path $repositoryRoot "immich") -Destination (Join-Path $snapshotRoot "immich") `
     -RequiredFiles @("docker-compose.yml", "hwaccel.ml.yml", "backup.ps1", "backup_external.ps1", "backup_yearly_cleanup.ps1", "README.md", ".env") `
