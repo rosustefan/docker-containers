@@ -56,7 +56,7 @@ Keep the USB drive disconnected when the backup is complete, and safely eject it
 
 A backup nobody has restored is a guess. Check the artifacts every month, restore one service every quarter.
 
-The monthly check is read-only and takes seconds. `backup_check.ps1` looks for the completion marker, the newest Immich database dump and the media copy, and reports their age and size:
+The monthly check is read-only and takes seconds. `backup_check.ps1` looks for the completion marker, the newest Immich database dump and environment snapshot, and the media copy, and reports their age and size:
 
 ```powershell
 .\backup_check.ps1                 # choose a ready drive or enter a custom location

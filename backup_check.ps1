@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Read-only. Looks at the rolling config copy, the Immich database dumps
-    and the Immich media copy. Prints one line per check and exits 1 when a
-    check fails, so Task Scheduler can record the result.
+    and environment snapshots, plus the Immich media copy. Prints one line
+    per check and exits 1 when a check fails, so Task Scheduler can record
+    the result.
 
     Nothing here restores anything. The restore itself is a manual quarterly
     job; see "Test restores" in README.md.
@@ -231,7 +232,33 @@ if ([string]::IsNullOrWhiteSpace($DumpRoot)) {
     }
 }
 
-# 3. Media copy: the folder exists and holds files.
+# 3. Immich environment snapshot: exactly one valid snapshot must be present and recent.
+$envSnapshots = @()
+if (-not [string]::IsNullOrWhiteSpace($DumpRoot) -and (Test-Path -LiteralPath $DumpRoot)) {
+    $envSnapshots = Get-ChildItem -LiteralPath $DumpRoot -File |
+                    Where-Object {
+                        $_.Name -match '^env_\d{4}-\d{2}-\d{2}_\d{4}\.txt$'
+                    } |
+                    Sort-Object LastWriteTime -Descending
+}
+if ([string]::IsNullOrWhiteSpace($DumpRoot)) {
+    $script:lines += "[info] environment snapshots not selected"
+} elseif ($envSnapshots.Count -eq 0) {
+    Report $false "no valid env_YYYY-MM-DD_HHmm.txt snapshot in $DumpRoot"
+} else {
+    $newestEnv = $envSnapshots[0]
+    $envAge = Get-AgeDays $newestEnv.LastWriteTime
+    Report ($envAge -le $MaxDumpAgeDays) ("newest environment snapshot: {0}, {1} days old" -f $newestEnv.Name, $envAge)
+
+    if ($newestEnv.Length -eq 0) {
+        Report $false "environment snapshot is empty: $($newestEnv.FullName)"
+    }
+    if ($envSnapshots.Count -ne 1) {
+        $script:lines += "[info] $($envSnapshots.Count) environment snapshots present; expected only one"
+    }
+}
+
+# 4. Media copy: the folder exists and holds files.
 if ([string]::IsNullOrWhiteSpace($MediaRoot)) {
     $script:lines += "[info] media copy not selected"
 } elseif (Test-Path -LiteralPath $MediaRoot) {
