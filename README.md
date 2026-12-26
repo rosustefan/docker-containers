@@ -65,7 +65,7 @@ The monthly check is read-only and takes seconds. `backup_check.ps1` looks for t
 .\backup_check.ps1 -DestinationRoot F:\  # check both backup layouts on F: without the menu
 ```
 
-It reads the `.sql.gz` dumps `backup.ps1` writes, and fails on a missing marker, a dump older than eight days, or a dump that shrank by more than 40% since the one before it. The backup runs weekly on Sunday at 03:00, so the eight-day limit means a skipped Sunday shows up on Monday morning rather than a month later. A 40 KB dump where there used to be 40 MB is the failure worth catching.
+It reads the `.sql.gz` dumps `backup.ps1` writes, and fails on a missing marker, a dump older than eight days, or a dump that shrank by more than 40% since the one before it. The backup runs weekly on Sunday at 22:00, so the eight-day limit means a skipped Sunday shows up on Monday morning rather than a month later. A 40 KB dump where there used to be 40 MB is the failure worth catching.
 
 The quarterly restore brings Homarr up from the rolling copy under its own project name, so nothing collides with the live stack:
 

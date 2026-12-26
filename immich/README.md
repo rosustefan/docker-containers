@@ -27,7 +27,7 @@ This repository contains the Docker Compose configuration and environment setup 
 
 ## Backup Maintenance & Annual Cleanup
 
-The automated `backup.ps1` task runs weekly (Sundays at 3:00 AM) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion. Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.
+The automated `backup.ps1` task runs weekly (Sundays at 22:00) and uses `robocopy /E` for `M:\Immich\upload` -> `E:\Immich-Backup\upload`. Because `/E` is additive-only, photos and videos deleted from Immich are intentionally kept on `E:\` as a safety net against accidental deletion. Robocopy displays per-file progress and ETA, including filenames; it does not provide one overall job ETA.
 
 ### External USB Backup
 
@@ -39,7 +39,7 @@ Run `backup_external.ps1` manually when the USB backup drive is connected. It li
 .\backup_external.ps1 -DestinationRoot "F:\Immich-Backup"
 ```
 
-The script requires typing `BACKUP` after showing the selected destination. It copies media additively, excluding `thumbs`, `encoded-video`, and `backups`, and mirrors valid database dumps plus timestamped `env_*.txt` snapshots from `M:\Immich\backup` to the destination's `db` directory. The DB mirror removes destination dumps no longer in the source set. It does not generate either dump type; run the weekly backup process first if you want fresh snapshots included. The current `backup.ps1` generates database dumps but not env snapshots, so ensure the separate process that creates `env_*.txt` has run before backing up.
+The script requires typing `BACKUP` after showing the selected destination. It copies media additively, excluding `thumbs`, `encoded-video`, and `backups`, and mirrors valid database dumps plus timestamped `env_*.txt` snapshots from `M:\Immich\backup` to the destination's `db` directory. The DB mirror removes destination dumps no longer in the source set. `backup.ps1` keeps only the newest timestamped environment snapshot and creates the database dump before copying; `backup_external.ps1` refuses to copy if valid snapshots are unavailable.
 
 Environment snapshots contain the Immich PostgreSQL password. They are copied unencrypted by these scripts; protect the backup drives from unauthorized physical access and consider enabling BitLocker.
 
