@@ -11,16 +11,14 @@
     job; see "Test restores" in README.md.
 
 .PARAMETER ConfigBackup
-    Rolling config copy root.
-    Default: E:\Docker-Containers-Backup\docker-containers
+    Rolling config copy root. If omitted, select a backup location at startup.
 
 .PARAMETER DumpRoot
     Folder holding the immich-db_YYYY-MM-DD_HHMM.sql.gz dumps.
-    Default: M:\Immich\backup
+    If omitted, select a backup location at startup.
 
 .PARAMETER MediaRoot
-    Immich media backup folder.
-    Default: E:\Immich-Backup
+    Immich media backup folder. If omitted, select a backup location at startup.
 
 .PARAMETER MaxMarkerAgeDays
     The rolling copy marker must be newer than this. Default 8.
@@ -35,26 +33,152 @@
 .PARAMETER Log
     Append the result line to restore-tests.log beside this script.
 
+.PARAMETER External
+    Alias for the startup backup-location selector.
+
+.PARAMETER DestinationRoot
+    Check a specific drive or backup folder without showing the menu.
+
 .EXAMPLE
     .\backup_check.ps1
 
 .EXAMPLE
     .\backup_check.ps1 -Log
+
+.EXAMPLE
+    .\backup_check.ps1 -External
+
+.EXAMPLE
+    .\backup_check.ps1 -DestinationRoot F:\Docker-Containers-Backup
 #>
 [CmdletBinding()]
 param(
-    [string]$ConfigBackup   = 'E:\Docker-Containers-Backup\docker-containers',
-    [string]$DumpRoot       = 'M:\Immich\backup',
-    [string]$MediaRoot      = 'E:\Immich-Backup',
+    [string]$ConfigBackup,
+    [string]$DumpRoot,
+    [string]$MediaRoot,
     [int]$MaxMarkerAgeDays  = 8,
     [int]$MaxDumpAgeDays    = 8,
     [int]$MinShrinkPercent  = 60,
+    [switch]$External,
+    [string]$DestinationRoot,
     [switch]$Log
 )
 
 $ErrorActionPreference = 'Stop'
 $script:failed = 0
 $script:lines  = @()
+
+function Resolve-ExternalBackupRoots {
+    param([string]$Root)
+
+    $Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $leaf = Split-Path -Leaf $Root
+
+    if ($leaf -ieq 'Docker-Containers-Backup') {
+        $drive = [System.IO.Path]::GetPathRoot($Root)
+        $resolvedConfig = Join-Path $Root 'docker-containers'
+        $resolvedDump = $null
+        $resolvedMedia = $null
+    }
+    elseif ($leaf -ieq 'Immich-Backup') {
+        $drive = [System.IO.Path]::GetPathRoot($Root)
+        $resolvedConfig = $null
+        $resolvedDump = Join-Path $Root 'db'
+        $resolvedMedia = Join-Path $Root 'upload'
+    }
+    elseif ($leaf -ieq 'docker-containers') {
+        $resolvedConfig = $Root
+        $resolvedDump = $null
+        $resolvedMedia = $null
+    }
+    elseif ($leaf -ieq 'db') {
+        $resolvedConfig = $null
+        $resolvedDump = $Root
+        $resolvedMedia = Join-Path (Split-Path -Parent $Root) 'upload'
+    }
+    elseif ($leaf -ieq 'upload') {
+        $resolvedConfig = $null
+        $resolvedDump = Join-Path (Split-Path -Parent $Root) 'db'
+        $resolvedMedia = $Root
+    }
+    else {
+        $drive = [System.IO.Path]::GetPathRoot($Root)
+        $resolvedConfig = Join-Path $drive 'Docker-Containers-Backup\docker-containers'
+        $resolvedDump = Join-Path $drive 'Immich-Backup\db'
+        $resolvedMedia = Join-Path $drive 'Immich-Backup\upload'
+    }
+
+    if ($null -ne $resolvedConfig) { $script:ConfigBackup = $resolvedConfig }
+    if ($null -ne $resolvedDump) { $script:DumpRoot = $resolvedDump }
+    if ($null -ne $resolvedMedia) { $script:MediaRoot = $resolvedMedia }
+}
+
+if ([string]::IsNullOrWhiteSpace($DestinationRoot) -and
+    [string]::IsNullOrWhiteSpace($ConfigBackup) -and
+    [string]::IsNullOrWhiteSpace($DumpRoot) -and
+    [string]::IsNullOrWhiteSpace($MediaRoot)) {
+    $availableTargets = @()
+    foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
+        if (-not $drive.IsReady) {
+            continue
+        }
+
+        $driveRoot = $drive.RootDirectory.FullName
+        $configPath = Join-Path $driveRoot 'Docker-Containers-Backup\docker-containers'
+        $immichPath = Join-Path $driveRoot 'Immich-Backup'
+        $availableLayouts = @()
+        if (Test-Path -LiteralPath $configPath -PathType Container) {
+            $availableLayouts += 'Docker configs'
+        }
+        if (Test-Path -LiteralPath $immichPath -PathType Container) {
+            $availableLayouts += 'Immich backup'
+        }
+
+        $availableTargets += [PSCustomObject]@{
+            Root = $driveRoot
+            Drive = $driveRoot
+            VolumeLabel = $drive.VolumeLabel
+            DriveType = $drive.DriveType
+            AvailableLayouts = if ($availableLayouts.Count -gt 0) {
+                $availableLayouts -join ', '
+            } else {
+                '(no backup folders detected)'
+            }
+        }
+    }
+
+    Write-Host "Select the backup location to check:"
+    for ($index = 0; $index -lt $availableTargets.Count; $index++) {
+        $target = $availableTargets[$index]
+        $label = if ([string]::IsNullOrWhiteSpace($target.VolumeLabel)) { "(no volume label)" } else { $target.VolumeLabel }
+        Write-Host ("  {0}. {1} [{2}; {3}] - {4}" -f ($index + 1), $target.Drive, $label, $target.DriveType, $target.AvailableLayouts)
+    }
+    $customOption = $availableTargets.Count + 1
+    Write-Host ("  {0}. Enter a custom backup location" -f $customOption)
+
+    $selection = Read-Host "Enter a location number"
+    $selectionNumber = 0
+    if (-not [int]::TryParse($selection, [ref]$selectionNumber) -or
+        $selectionNumber -lt 1 -or $selectionNumber -gt $customOption) {
+        Write-Error "Invalid backup location selection."
+        exit 1
+    }
+
+    if ($selectionNumber -eq $customOption) {
+        $DestinationRoot = Read-Host "Enter a drive root or backup folder path"
+        if ([string]::IsNullOrWhiteSpace($DestinationRoot)) {
+            Write-Error "No backup location was entered."
+            exit 1
+        }
+    }
+    else {
+        $DestinationRoot = $availableTargets[$selectionNumber - 1].Root
+    }
+}
+
+if (-not [string]::IsNullOrWhiteSpace($DestinationRoot)) {
+    Resolve-ExternalBackupRoots -Root $DestinationRoot
+}
 
 function Report([bool]$ok, [string]$text) {
     if (-not $ok) { $script:failed++ }
@@ -67,22 +191,28 @@ function Get-AgeDays([datetime]$then) {
 }
 
 # 1. Rolling config copy: the marker the README calls the proof of completeness.
-$marker = Join-Path $ConfigBackup 'BACKUP-COMPLETE.txt'
-if (Test-Path -LiteralPath $marker) {
-    $age = Get-AgeDays (Get-Item -LiteralPath $marker).LastWriteTime
-    Report ($age -le $MaxMarkerAgeDays) "config copy marker: $age days old ($marker)"
+if ([string]::IsNullOrWhiteSpace($ConfigBackup)) {
+    $script:lines += "[info] config copy not selected"
 } else {
-    Report $false "config copy marker missing: $marker"
+    $marker = Join-Path $ConfigBackup 'BACKUP-COMPLETE.txt'
+    if (Test-Path -LiteralPath $marker) {
+        $age = Get-AgeDays (Get-Item -LiteralPath $marker).LastWriteTime
+        Report ($age -le $MaxMarkerAgeDays) "config copy marker: $age days old ($marker)"
+    } else {
+        Report $false "config copy marker missing: $marker"
+    }
 }
 
 # 2. Immich database dumps: newest must be recent, and not much smaller than the one before.
 $dumps = @()
-if (Test-Path -LiteralPath $DumpRoot) {
+if (-not [string]::IsNullOrWhiteSpace($DumpRoot) -and (Test-Path -LiteralPath $DumpRoot)) {
     $dumps = Get-ChildItem -LiteralPath $DumpRoot -File |
              Where-Object { $_.Name -like '*.sql' -or $_.Name -like '*.sql.gz' } |
              Sort-Object LastWriteTime -Descending
 }
-if ($dumps.Count -eq 0) {
+if ([string]::IsNullOrWhiteSpace($DumpRoot)) {
+    $script:lines += "[info] database dumps not selected"
+} elseif ($dumps.Count -eq 0) {
     Report $false "no .sql or .sql.gz dumps in $DumpRoot"
 } else {
     $newest = $dumps[0]
@@ -102,7 +232,9 @@ if ($dumps.Count -eq 0) {
 }
 
 # 3. Media copy: the folder exists and holds files.
-if (Test-Path -LiteralPath $MediaRoot) {
+if ([string]::IsNullOrWhiteSpace($MediaRoot)) {
+    $script:lines += "[info] media copy not selected"
+} elseif (Test-Path -LiteralPath $MediaRoot) {
     $media = Get-ChildItem -LiteralPath $MediaRoot -Recurse -File -ErrorAction SilentlyContinue |
              Measure-Object -Property Length -Sum
     $gb = [math]::Round($media.Sum / 1GB, 2)
